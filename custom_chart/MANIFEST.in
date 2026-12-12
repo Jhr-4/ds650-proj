@@ -1,0 +1,11 @@
+include custom_chart/custom_chart.min.js
+include custom_chart/custom_chart.min.js.map
+include custom_chart/async-*.js
+include custom_chart/async-*.js.map
+include custom_chart/*-shared.js
+include custom_chart/*-shared.js.map
+include custom_chart/metadata.json
+include custom_chart/package-info.json
+include README.md
+include LICENSE
+include package.json
