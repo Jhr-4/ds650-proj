@@ -28,7 +28,7 @@ app.layout = html.Div([
 
     html.Div([
         html.Div([
-            # Add Plotly comp here
+            dcc.Graph(id="line-chart"),
         ], id="vis-1", className="chartPanel"),
 
         html.Div([
@@ -50,6 +50,9 @@ app.layout = html.Div([
     ], className="chartGrid"),
 ], className="dashboard")
 
+#================================================
+# Upload CSV Logic & Preprocessing 
+#================================================
 @app.callback(
     Output("dataset", "data"),
     Output("upload-status", "children"),
@@ -106,7 +109,7 @@ def upload_file(contents, filename):
             return (no_update, "The dataset is empty after cleaning.")
 
         # Derived attributes
-        df["Year"] = df["Order Date"].dt.year
+        df["Order Year"] = df["Order Date"].dt.year
 
         return (
             df.to_json(orient="split", date_format="iso"),
@@ -115,6 +118,36 @@ def upload_file(contents, filename):
 
     except Exception as e:
         return no_update, f"Error loading file: {str(e)}"
+
+#================================================
+# Line Chart Logic 
+#================================================
+@app.callback(
+    Output("line-chart", "figure"),
+    Input("dataset", "data"),
+    prevent_initial_call=True
+)
+def update_line_chart(data):
+    if data is None:
+        return no_update
+
+    df = pd.read_json(io.StringIO(data), orient="split")
+
+    # Calculate total profit per region per year
+    filteredData = df.groupby(["Order Year", "Region"], as_index=False)["Profit"].sum()
+
+    fig = px.line(
+        filteredData,
+        x="Order Year",
+        y="Profit",
+        color="Region",
+        markers=True,
+        title="Central Region's Profit Fell More Than Half In 2017"
+    )
+    fig.update_layout(title_x=0.5)
+
+    return fig
+
 
 if __name__ == "__main__":
     app.run(debug=True)
