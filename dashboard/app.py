@@ -17,9 +17,7 @@ app.layout = html.Div([
         id="upload-data",
         className="upload-box",
         className_active="upload-box-active",
-        children=html.Div([
-            "Drag and drop or select a CSV file"
-        ]),
+        children=html.Div(["Drag and drop or select a CSV file"]),
         accept=".csv",
         multiple=False
     ),
@@ -28,13 +26,29 @@ app.layout = html.Div([
 
     dcc.Store(id="dataset", storage_type="memory"),
 
-    html.H2("Custom Dash Component"),
-    CustomChartComp(
-        id="custom-chart",
-        label="Test Custom Component",
-        value="Hello World!"
-    )
-])
+    html.Div([
+        html.Div([
+            # Add Plotly comp here
+        ], id="vis-1", className="chartPanel"),
+
+        html.Div([
+            # Add Plotly comp here
+        ], id="vis-2", className="chartPanel"),
+
+        html.Div([
+            # Add Plotly comp here
+        ], id="vis-3", className="chartPanel"),
+
+        html.Div([
+            html.H2("Custom Dash Component"),
+            CustomChartComp(
+                id="custom-chart",
+                label="Test Custom Component",
+                value="Hello World!"
+            )
+        ], id="vis-4", className="chartPanel"),
+    ], className="chartGrid"),
+], className="dashboard")
 
 @app.callback(
     Output("dataset", "data"),
