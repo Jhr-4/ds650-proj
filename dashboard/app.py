@@ -230,6 +230,8 @@ def update_scatter_chart(data):
         x="Discount",
         y="Profit Margin",
         color="Category",
+        size="Sales",
+        size_max=20,
         hover_name="Sub-Category",
     )
 
