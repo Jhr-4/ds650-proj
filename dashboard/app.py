@@ -112,7 +112,7 @@ app.layout = html.Div([
         ], id="vis-2", className="chartPanel"),
 
         html.Div([
-            # Add Plotly comp here
+            dcc.Graph(id="scatter-chart"),
         ], id="vis-3", className="chartPanel"),
 
         html.Div([
@@ -204,6 +204,38 @@ def update_tree(data):
 
     return build_tree(df), tree_title(df)
 
+
+#================================================
+# Scatter Chart Logic 
+#================================================
+@app.callback(
+    Output("scatter-chart", "figure"),
+    Input("dataset", "data")
+)
+def update_scatter_chart(data):
+    if data is None:
+        return no_update
+
+    df = pd.read_json(io.StringIO(data), orient="split")
+
+    filteredData = df.groupby(["Category", "Sub-Category"], as_index=False).agg({"Sales": "sum","Profit": "sum", "Discount": "mean"})
+
+    filteredData = filteredData[filteredData["Sales"] != 0].copy() #remove rows where no sales
+
+    filteredData["Profit Margin"] = filteredData["Profit"] / filteredData["Sales"]
+
+    fig = px.scatter(
+        filteredData,
+        x="Discount",
+        y="Profit Margin",
+        color="Category",
+        hover_name="Sub-Category",
+        title="Higher Discounts Generally Means Thinner Margins"
+    )
+
+    fig.update_layout(title_x=0.5)
+
+    return fig
 
 if __name__ == "__main__":
     app.run(debug=True)
