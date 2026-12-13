@@ -56,9 +56,12 @@ def clean_data(df):
     df["Order Date"] = pd.to_datetime(df["Order Date"], errors="coerce")
     df["Ship Date"] = pd.to_datetime(df["Ship Date"], errors="coerce")
 
-    #remove missing cols
-    df = df.dropna(subset=file_cols)
-
+    # remove rows with missing required values or out of range numbers 
+    df = df.dropna(subset=file_cols) # any row with missing values
+    df = df[df["Sales"] >= 0] #sales must be non negative
+    df = df[df["Quantity"] >= 0] #quant must be non negative & whole number
+    df = df[df["Quantity"] % 1 == 0]
+    df = df[df["Discount"].between(0, 1)] #discount must be between 0 and 1
     if df.empty:
         raise ValueError("The dataset is empty after cleaning.")
 
