@@ -112,6 +112,7 @@ app.layout = html.Div([
         ], id="vis-2", className="chartPanel"),
 
         html.Div([
+            html.H2("Higher Discounts Generally Means Thinner Margins"),
             dcc.Graph(id="scatter-chart"),
         ], id="vis-3", className="chartPanel"),
 
@@ -230,10 +231,7 @@ def update_scatter_chart(data):
         y="Profit Margin",
         color="Category",
         hover_name="Sub-Category",
-        title="Higher Discounts Generally Means Thinner Margins"
     )
-
-    fig.update_layout(title_x=0.5)
 
     return fig
 
