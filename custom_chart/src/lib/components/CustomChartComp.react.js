@@ -24,14 +24,14 @@ const CustomChartComp = (props) => {
 
         // 1. make the tree layout
         const rootNode = d3.hierarchy(data);
-        const layout = d3.tree().size([height - 40, width - 190]);
+        const layout = d3.tree().size([height - 40, width - 230]);
         layout(rootNode);
 
         const lines = rootNode.links();
         const nodes = rootNode.descendants();
 
         // the tree goes left to right, so x and y are swapped below
-        const g = svg.append('g').attr('transform', 'translate(60, 30)');
+        const g = svg.append('g').attr('transform', 'translate(100, 30)');
 
         // 2. draw the lines between parents and children
         g.selectAll('line').data(lines).join('line')
@@ -99,23 +99,33 @@ const CustomChartComp = (props) => {
             }
         });
 
-        // 4. draw the names, leaves go to the right and the others sit above their circle
+        // 4. draw the names
+        // leaves go to the right and the other names end at their circle
+        // the last category goes below its circle and the other categories go above
+        const lastCategory = rootNode.children[rootNode.children.length - 1];
+
         g.selectAll('text').data(nodes).join('text')
             .attr('x', (d) => {
+                if (d.depth === 0) {
+                    return d.y - 14;
+                }
                 if (d.children) {
-                    return d.y;
+                    return d.y + 8;
                 }
                 return d.y + 14;
             })
             .attr('y', (d) => {
-                if (d.children) {
-                    return d.x - 14;
+                if (d === lastCategory) {
+                    return d.x + 28;
+                }
+                if (d.children && d.depth === 1) {
+                    return d.x - 16;
                 }
                 return d.x + 4;
             })
             .attr('text-anchor', (d) => {
                 if (d.children) {
-                    return 'middle';
+                    return 'end';
                 }
                 return 'start';
             })

@@ -13,6 +13,25 @@ import os
 DATA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "superstore.csv")
 
 
+# the map needs two letter state codes, the data has full names
+STATE_CODES = {
+    "Alabama": "AL", "Alaska": "AK", "Arizona": "AZ", "Arkansas": "AR", "California": "CA",
+    "Colorado": "CO", "Connecticut": "CT", "Delaware": "DE", "District of Columbia": "DC",
+    "Florida": "FL", "Georgia": "GA", "Hawaii": "HI", "Idaho": "ID", "Illinois": "IL",
+    "Indiana": "IN", "Iowa": "IA", "Kansas": "KS", "Kentucky": "KY", "Louisiana": "LA",
+    "Maine": "ME", "Maryland": "MD", "Massachusetts": "MA", "Michigan": "MI", "Minnesota": "MN",
+    "Mississippi": "MS", "Missouri": "MO", "Montana": "MT", "Nebraska": "NE", "Nevada": "NV",
+    "New Hampshire": "NH", "New Jersey": "NJ", "New Mexico": "NM", "New York": "NY",
+    "North Carolina": "NC", "North Dakota": "ND", "Ohio": "OH", "Oklahoma": "OK", "Oregon": "OR",
+    "Pennsylvania": "PA", "Rhode Island": "RI", "South Carolina": "SC", "South Dakota": "SD",
+    "Tennessee": "TN", "Texas": "TX", "Utah": "UT", "Vermont": "VT", "Virginia": "VA",
+    "Washington": "WA", "West Virginia": "WV", "Wisconsin": "WI", "Wyoming": "WY",
+}
+
+# number words so the title can say "Ten states" like the tableau draft
+NUMBER_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
+
+
 def clean_data(df):
     # check the columns, fix the types, drop bad rows, add order year
     file_cols = [
@@ -54,6 +73,24 @@ def load_default_data():
     df = pd.read_csv(DATA_PATH, encoding="latin-1")
     df = clean_data(df)
     return df.to_json(orient="split", date_format="iso")
+
+
+def map_title(g):
+    # takeaway title for the map: how many states lose money and which loses the most
+    losers = g[g["Profit"] < 0].sort_values("Profit")
+    if len(g) == 0:
+        return "No data in this selection"
+    if len(losers) == 0:
+        return "No state loses money"
+    count = len(losers)
+    if count < len(NUMBER_WORDS):
+        word = NUMBER_WORDS[count]
+    else:
+        word = str(count)
+    worst = losers.iloc[0]["State"]
+    if count == 1:
+        return f"{word} state loses money led by {worst}"
+    return f"{word} states lose money led by {worst}"
 
 
 def build_tree(d):
@@ -108,7 +145,8 @@ app.layout = html.Div([
         ], id="vis-1", className="chartPanel"),
 
         html.Div([
-            # Add Plotly comp here
+            html.H2(id="map-title"),
+            dcc.Graph(id="map", config={"displayModeBar": False}),
         ], id="vis-2", className="chartPanel"),
 
         html.Div([
@@ -187,6 +225,53 @@ def update_line_chart(data):
     )
 
     return fig
+
+
+#================================================
+# Map Logic
+#================================================
+@app.callback(
+    Output("map", "figure"),
+    Output("map-title", "children"),
+    Input("dataset", "data")
+)
+def update_map(data):
+    if data is None:
+        return no_update, no_update
+
+    df = pd.read_json(io.StringIO(data), orient="split")
+
+    # total profit per state
+    g = df.groupby("State", as_index=False)["Profit"].sum()
+    g["StateCode"] = g["State"].map(STATE_CODES)
+
+    # the color range goes from the biggest loss to the biggest profit, with white at zero
+    low = min(g["Profit"].min(), 0)
+    high = max(g["Profit"].max(), 0)
+
+    if low == 0:
+        colors = [[0, "white"], [1, "steelblue"]]
+    elif high == 0:
+        colors = [[0, "orange"], [1, "white"]]
+    else:
+        zero_spot = -low / (high - low)
+        colors = [[0, "orange"], [zero_spot, "white"], [1, "steelblue"]]
+
+    fig = px.choropleth(
+        g,
+        locations="StateCode",
+        locationmode="USA-states",
+        color="Profit",
+        scope="usa",
+        hover_name="State",
+        hover_data={"StateCode": False, "Profit": ":$,.0f"},
+        color_continuous_scale=colors,
+        range_color=[low, high]
+    )
+    fig.update_traces(hovertemplate="%{hovertext}<br>Profit: %{z:$,.0f}<extra></extra>")
+    fig.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0), coloraxis_colorbar=dict(title="Profit ($)"))
+
+    return fig, map_title(g)
 
 
 #================================================
