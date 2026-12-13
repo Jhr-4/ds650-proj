@@ -63,11 +63,7 @@ def build_tree(d):
     for cat, rows in g.groupby("Category"):
         kids = []
         for _, r in rows.iterrows():
-            kids.append({
-                "name": r["Sub-Category"],
-                "sales": round(float(r["Sales"]), 2),
-                "profit": round(float(r["Profit"]), 2),
-            })
+            kids.append({"name": r["Sub-Category"], "sales": float(r["Sales"]), "profit": float(r["Profit"])})
         categories.append({"name": cat, "children": kids})
     return {"name": "Superstore", "children": categories}
 
@@ -107,6 +103,7 @@ app.layout = html.Div([
 
     html.Div([
         html.Div([
+            html.H2("Central Region's Profit Fell More Than Half In 2017"),
             dcc.Graph(id="line-chart"),
         ], id="vis-1", className="chartPanel"),
 
@@ -185,10 +182,8 @@ def update_line_chart(data):
         x="Order Year",
         y="Profit",
         color="Region",
-        markers=True,
-        title="Central Region's Profit Fell More Than Half In 2017"
+        markers=True
     )
-    fig.update_layout(title_x=0.5)
 
     return fig
 
