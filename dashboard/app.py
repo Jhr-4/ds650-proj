@@ -71,11 +71,31 @@ def clean_data(df):
     return df
 
 
+REQ_COLUMNS = [ "Order Year", "Region", "State", "Category", "Sub-Category", "Sales", "Profit", "Discount"]
+
+def encode_dataset(df):
+    return df[REQ_COLUMNS].to_json(orient="split")
+
+
+def decode_dataset(data):
+    return pd.read_json(io.StringIO(data), orient="split")
+
+
+# load the default dataset once on the server
 def load_default_data():
     # the page starts with this data until a file is uploaded
     df = pd.read_csv(DATA_PATH, encoding="latin-1")
     df = clean_data(df)
-    return df.to_json(orient="split", date_format="iso")
+    return decode_dataset(encode_dataset(df))
+
+
+DEFAULT_DATA = load_default_data() #store default data on server, avoids transferring it b/w  browser & server every callback
+
+
+def get_dataset(data):
+    if data == "default":
+        return DEFAULT_DATA
+    return decode_dataset(data)
 
 
 def filter_data(df, region, years, state=None, sub=None):
@@ -155,7 +175,7 @@ app.layout = html.Div([
 
     html.Div("Showing the default Superstore data. Upload a CSV to use your own.", id="upload-status", role="status"),
 
-    dcc.Store(id="dataset", storage_type="memory", data=load_default_data()),
+    dcc.Store(id="dataset", storage_type="memory", data="default"),
 
     # the state clicked on the map, empty when nothing is clicked
     dcc.Store(id="selected-state", storage_type="memory", data=None),
@@ -224,7 +244,7 @@ def upload_file(contents, filename):
         df = clean_data(df)
 
         return (
-            df.to_json(orient="split", date_format="iso"),
+            encode_dataset(df),
             f"Successfully uploaded '{filename}', ({len(df)} rows loaded, {original_rows - len(df)} rows removed)"
         )
 
@@ -250,7 +270,7 @@ def update_controls(data):
     if data is None:
         return no_update, no_update, no_update, no_update, no_update, no_update
 
-    df = pd.read_json(io.StringIO(data), orient="split")
+    df = get_dataset(data)
 
     # the options come from the data, so an uploaded file works too
     regions = ["All"] + sorted(df["Region"].unique())
@@ -312,7 +332,7 @@ def keep_sub_category(data, region, years, state, sub):
     if data is None or sub is None:
         return no_update
 
-    df = pd.read_json(io.StringIO(data), orient="split")
+    df = get_dataset(data)
     df = filter_data(df, region, years, state)
 
     # clear the click if that sub-category has no rows left in this selection
@@ -337,7 +357,7 @@ def update_line_chart(data, region, years, state, sub):
     if data is None:
         return no_update, no_update
 
-    full = pd.read_json(io.StringIO(data), orient="split")
+    full = get_dataset(data)
     df = filter_data(full, region, years, state, sub)
 
     # Calculate total profit per region per year
@@ -385,7 +405,7 @@ def update_map(data, region, years, state, sub):
     if data is None:
         return no_update, no_update
 
-    df = pd.read_json(io.StringIO(data), orient="split")
+    df = get_dataset(data)
     df = filter_data(df, region, years, sub=sub)
 
     # total profit per state
@@ -458,7 +478,7 @@ def update_tree(data, region, years, state):
     if data is None:
         return no_update, no_update
 
-    df = pd.read_json(io.StringIO(data), orient="split")
+    df = get_dataset(data)
     df = filter_data(df, region, years, state)
 
     return build_tree(df), tree_title(df)
@@ -479,7 +499,7 @@ def update_scatter_chart(data, region, years, state, sub):
     if data is None:
         return no_update
 
-    df = pd.read_json(io.StringIO(data), orient="split")
+    df = get_dataset(data)
     df = filter_data(df, region, years, state)
 
     filteredData = df.groupby(["Category", "Sub-Category"], as_index=False).agg({"Sales": "sum","Profit": "sum", "Discount": "mean"})
