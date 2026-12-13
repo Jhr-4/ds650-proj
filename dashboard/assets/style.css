@@ -41,6 +41,22 @@ body {
     overflow-wrap: anywhere;
 }
 
+.controls {
+    display: flex;
+    gap: 32px;
+    margin-top: 24px;
+}
+
+.control {
+    flex: 1;
+}
+
+.control label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+}
+
 .chartGrid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
