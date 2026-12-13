@@ -23,7 +23,7 @@ ComponentType = typing.Union[
 class CustomChartComp(Component):
     """A CustomChartComp component.
 draws a tree with d3: root > category > sub-category.
-leaf color is profit (orange = loss, blue = profit) and leaf size is sales.
+leaf color shows loss (orange) or profit (blue).
 click a leaf to select it. the name goes back to dash in the `selected` prop.
 
 Keyword arguments:
