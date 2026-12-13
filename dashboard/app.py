@@ -1,4 +1,4 @@
-from dash import Dash, html, dcc, Input, Output, State, no_update
+from dash import Dash, html, dcc, Input, Output, State, no_update, ctx
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -75,11 +75,14 @@ def load_default_data():
     return df.to_json(orient="split", date_format="iso")
 
 
-def filter_data(df, region, years):
+def filter_data(df, region, years, state=None):
     # keep only the chosen region and the chosen years
     if region != "All":
         df = df[df["Region"] == region]
     df = df[(df["Order Year"] >= years[0]) & (df["Order Year"] <= years[1])]
+    # the clicked state, if there is one
+    if state is not None:
+        df = df[df["State"] == state]
     return df
 
 
@@ -131,7 +134,8 @@ def tree_title(d):
 app = Dash(__name__)
 
 app.layout = html.Div([
-    html.H1("DS650 Dashboard"),
+    html.H1("Where Superstore should stop discounting"),
+    html.P("Click a state to filter every chart. Orange is a loss and blue is a profit."),
 
     dcc.Upload(
         id="upload-data",
@@ -145,6 +149,9 @@ app.layout = html.Div([
     html.Div("Showing the default Superstore data. Upload a CSV to use your own.", id="upload-status", role="status"),
 
     dcc.Store(id="dataset", storage_type="memory", data=load_default_data()),
+
+    # the state clicked on the map, empty when nothing is clicked
+    dcc.Store(id="selected-state", storage_type="memory", data=None),
 
     # these two are set again from the data when the page loads
     html.Div([
@@ -251,6 +258,38 @@ def update_controls(data):
 
 
 #================================================
+# Map Click Logic
+#================================================
+@app.callback(
+    Output("selected-state", "data"),
+    Output("map", "clickData"),
+    Input("map", "clickData"),
+    Input("region", "value"),
+    Input("years", "value"),
+    Input("dataset", "data"),
+    State("selected-state", "data"),
+    prevent_initial_call=True
+)
+def pick_state(click, region, years, data, current):
+    # region, years and data are only here so a change in them clears the click
+    if ctx.triggered_id != "map":
+        return None, no_update
+
+    # the click is reset below, so there is nothing to do for that call
+    if click is None:
+        return no_update, no_update
+
+    state = click["points"][0]["customdata"][0]
+
+    # clicking the same state again clears it
+    if state == current:
+        return None, None
+
+    # the click is reset so the same state can be clicked again
+    return state, None
+
+
+#================================================
 # Line Chart Logic 
 #================================================
 @app.callback(
@@ -258,14 +297,15 @@ def update_controls(data):
     Output("line-title", "children"),
     Input("dataset", "data"),
     Input("region", "value"),
-    Input("years", "value")
+    Input("years", "value"),
+    Input("selected-state", "data")
 )
-def update_line_chart(data, region, years):
+def update_line_chart(data, region, years, state):
     if data is None:
         return no_update, no_update
 
     full = pd.read_json(io.StringIO(data), orient="split")
-    df = filter_data(full, region, years)
+    df = filter_data(full, region, years, state)
 
     # Calculate total profit per region per year
     filteredData = df.groupby(["Order Year", "Region"], as_index=False)["Profit"].sum()
@@ -282,7 +322,10 @@ def update_line_chart(data, region, years):
     fig.update_xaxes(dtick=1, tickformat="d")
 
     # the takeaway is about Central in 2017, so it only fits when 2016 and 2017 are both shown
-    if region in ["All", "Central"] and years[0] <= 2016 and years[1] >= 2017:
+    # one clicked state gets its own title
+    if state is not None:
+        title = f"Profit By Year In {state}"
+    elif region in ["All", "Central"] and years[0] <= 2016 and years[1] >= 2017:
         title = "Central Region's Profit Fell More Than Half In 2017"
     else:
         title = "Profit By Year"
@@ -298,9 +341,10 @@ def update_line_chart(data, region, years):
     Output("map-title", "children"),
     Input("dataset", "data"),
     Input("region", "value"),
-    Input("years", "value")
+    Input("years", "value"),
+    Input("selected-state", "data")
 )
-def update_map(data, region, years):
+def update_map(data, region, years, state):
     if data is None:
         return no_update, no_update
 
@@ -310,6 +354,12 @@ def update_map(data, region, years):
     # total profit per state
     g = df.groupby("State", as_index=False)["Profit"].sum()
     g["StateCode"] = g["State"].map(STATE_CODES)
+
+    if state is not None:
+        # draw the clicked state last so the states next to it do not cover its outline
+        others = g[g["State"] != state]
+        clicked = g[g["State"] == state]
+        g = pd.concat([others, clicked])
 
     # the color range goes from the biggest loss to the biggest profit, with white at zero
     low = min(g["Profit"].min(), 0)
@@ -331,11 +381,23 @@ def update_map(data, region, years):
         scope="usa",
         hover_name="State",
         hover_data={"StateCode": False, "Profit": ":$,.0f"},
+        # a click gives back the state name
+        custom_data=["State"],
         color_continuous_scale=colors,
         range_color=[low, high]
     )
     fig.update_traces(hovertemplate="%{hovertext}<br>Profit: %{z:$,.0f}<extra></extra>")
     fig.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0), coloraxis_colorbar=dict(title="Profit ($)"))
+
+    if state is not None:
+        # a thick black border on the clicked state
+        widths = []
+        for name in g["State"]:
+            if name == state:
+                widths.append(3)
+            else:
+                widths.append(1)
+        fig.update_traces(marker_line_color="black", marker_line_width=widths)
 
     return fig, map_title(g)
 
@@ -348,14 +410,15 @@ def update_map(data, region, years):
     Output("tree-title", "children"),
     Input("dataset", "data"),
     Input("region", "value"),
-    Input("years", "value")
+    Input("years", "value"),
+    Input("selected-state", "data")
 )
-def update_tree(data, region, years):
+def update_tree(data, region, years, state):
     if data is None:
         return no_update, no_update
 
     df = pd.read_json(io.StringIO(data), orient="split")
-    df = filter_data(df, region, years)
+    df = filter_data(df, region, years, state)
 
     return build_tree(df), tree_title(df)
 
@@ -367,14 +430,15 @@ def update_tree(data, region, years):
     Output("scatter-chart", "figure"),
     Input("dataset", "data"),
     Input("region", "value"),
-    Input("years", "value")
+    Input("years", "value"),
+    Input("selected-state", "data")
 )
-def update_scatter_chart(data, region, years):
+def update_scatter_chart(data, region, years, state):
     if data is None:
         return no_update
 
     df = pd.read_json(io.StringIO(data), orient="split")
-    df = filter_data(df, region, years)
+    df = filter_data(df, region, years, state)
 
     filteredData = df.groupby(["Category", "Sub-Category"], as_index=False).agg({"Sales": "sum","Profit": "sum", "Discount": "mean"})
 
@@ -387,8 +451,6 @@ def update_scatter_chart(data, region, years):
         x="Discount",
         y="Profit Margin",
         color="Category",
-        size="Sales",
-        size_max=20,
         hover_name="Sub-Category",
     )
 
