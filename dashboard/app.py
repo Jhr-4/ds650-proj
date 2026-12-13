@@ -75,6 +75,14 @@ def load_default_data():
     return df.to_json(orient="split", date_format="iso")
 
 
+def filter_data(df, region, years):
+    # keep only the chosen region and the chosen years
+    if region != "All":
+        df = df[df["Region"] == region]
+    df = df[(df["Order Year"] >= years[0]) & (df["Order Year"] <= years[1])]
+    return df
+
+
 def map_title(g):
     # takeaway title for the map: how many states lose money and which loses the most
     losers = g[g["Profit"] < 0].sort_values("Profit")
@@ -138,9 +146,21 @@ app.layout = html.Div([
 
     dcc.Store(id="dataset", storage_type="memory", data=load_default_data()),
 
+    # these two are set again from the data when the page loads
     html.Div([
         html.Div([
-            html.H2("Central Region's Profit Fell More Than Half In 2017"),
+            html.Label("Region"),
+            dcc.Dropdown(id="region", options=["All"], value="All", clearable=False),
+        ], className="control"),
+        html.Div([
+            html.Label("Years"),
+            dcc.RangeSlider(id="years", min=2014, max=2017, step=1, value=[2014, 2017], marks={2014: "2014", 2017: "2017"}),
+        ], className="control"),
+    ], className="controls"),
+
+    html.Div([
+        html.Div([
+            html.H2(id="line-title"),
             dcc.Graph(id="line-chart"),
         ], id="vis-1", className="chartPanel"),
 
@@ -201,17 +221,51 @@ def upload_file(contents, filename):
         return no_update, f"Error loading file: {str(e)}"
 
 #================================================
+# Filter Controls
+#================================================
+@app.callback(
+    Output("region", "options"),
+    Output("region", "value"),
+    Output("years", "min"),
+    Output("years", "max"),
+    Output("years", "value"),
+    Output("years", "marks"),
+    Input("dataset", "data")
+)
+def update_controls(data):
+    if data is None:
+        return no_update, no_update, no_update, no_update, no_update, no_update
+
+    df = pd.read_json(io.StringIO(data), orient="split")
+
+    # the options come from the data, so an uploaded file works too
+    regions = ["All"] + sorted(df["Region"].unique())
+    first = int(df["Order Year"].min())
+    last = int(df["Order Year"].max())
+
+    marks = {}
+    for year in range(first, last + 1):
+        marks[year] = str(year)
+
+    return regions, "All", first, last, [first, last], marks
+
+
+#================================================
 # Line Chart Logic 
 #================================================
 @app.callback(
     Output("line-chart", "figure"),
-    Input("dataset", "data")
+    Output("line-title", "children"),
+    Input("dataset", "data"),
+    Input("region", "value"),
+    Input("years", "value")
 )
-def update_line_chart(data):
+def update_line_chart(data, region, years):
     if data is None:
-        return no_update
+        return no_update, no_update
 
-    df = pd.read_json(io.StringIO(data), orient="split")
+    full = pd.read_json(io.StringIO(data), orient="split")
+    df = filter_data(full, region, years)
 
     # Calculate total profit per region per year
     filteredData = df.groupby(["Order Year", "Region"], as_index=False)["Profit"].sum()
@@ -224,7 +278,16 @@ def update_line_chart(data):
         markers=True
     )
 
-    return fig
+    # show whole years on the x axis, like 2016 and not 2,016.2
+    fig.update_xaxes(dtick=1, tickformat="d")
+
+    # the takeaway is about Central in 2017, so it only fits when 2016 and 2017 are both shown
+    if region in ["All", "Central"] and years[0] <= 2016 and years[1] >= 2017:
+        title = "Central Region's Profit Fell More Than Half In 2017"
+    else:
+        title = "Profit By Year"
+
+    return fig, title
 
 
 #================================================
@@ -233,13 +296,16 @@ def update_line_chart(data):
 @app.callback(
     Output("map", "figure"),
     Output("map-title", "children"),
-    Input("dataset", "data")
+    Input("dataset", "data"),
+    Input("region", "value"),
+    Input("years", "value")
 )
-def update_map(data):
+def update_map(data, region, years):
     if data is None:
         return no_update, no_update
 
     df = pd.read_json(io.StringIO(data), orient="split")
+    df = filter_data(df, region, years)
 
     # total profit per state
     g = df.groupby("State", as_index=False)["Profit"].sum()
@@ -280,13 +346,16 @@ def update_map(data):
 @app.callback(
     Output("tree", "data"),
     Output("tree-title", "children"),
-    Input("dataset", "data")
+    Input("dataset", "data"),
+    Input("region", "value"),
+    Input("years", "value")
 )
-def update_tree(data):
+def update_tree(data, region, years):
     if data is None:
         return no_update, no_update
 
     df = pd.read_json(io.StringIO(data), orient="split")
+    df = filter_data(df, region, years)
 
     return build_tree(df), tree_title(df)
 
@@ -296,13 +365,16 @@ def update_tree(data):
 #================================================
 @app.callback(
     Output("scatter-chart", "figure"),
-    Input("dataset", "data")
+    Input("dataset", "data"),
+    Input("region", "value"),
+    Input("years", "value")
 )
-def update_scatter_chart(data):
+def update_scatter_chart(data, region, years):
     if data is None:
         return no_update
 
     df = pd.read_json(io.StringIO(data), orient="split")
+    df = filter_data(df, region, years)
 
     filteredData = df.groupby(["Category", "Sub-Category"], as_index=False).agg({"Sales": "sum","Profit": "sum", "Discount": "mean"})
 
