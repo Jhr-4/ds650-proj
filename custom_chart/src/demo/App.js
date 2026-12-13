@@ -3,12 +3,25 @@ import React, { useState } from 'react';
 
 import { CustomChartComp } from '../lib';
 
-const App = () => {
+const sample = {
+    name: 'Superstore',
+    children: [
+        {name: 'Furniture', children: [
+            {name: 'Tables', sales: 206966, profit: -17725},
+            {name: 'Chairs', sales: 328449, profit: 26590},
+        ]},
+        {name: 'Technology', children: [
+            {name: 'Phones', sales: 330007, profit: 44516},
+            {name: 'Copiers', sales: 149528, profit: 55618},
+        ]},
+    ],
+};
 
-    const [state, setState] = useState({value:'', label:'Type Here'});
+const App = () => {
+    const [state, setState] = useState({data: sample, selected: null});
     const setProps = (newProps) => {
-            setState(newProps);
-        };
+        setState({...state, ...newProps});
+    };
 
     return (
         <div>
@@ -16,8 +29,9 @@ const App = () => {
                 setProps={setProps}
                 {...state}
             />
+            <p>Selected: {String(state.selected)}</p>
         </div>
-    )
+    );
 };
 
 
