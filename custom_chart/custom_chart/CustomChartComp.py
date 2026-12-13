@@ -22,22 +22,25 @@ ComponentType = typing.Union[
 
 class CustomChartComp(Component):
     """A CustomChartComp component.
-ExampleComponent is an example component.
-It takes a property, `label`, and
-displays it.
-It renders an input with the property `value`
-which is editable by the user.
+draws a tree with d3: root > category > sub-category.
+leaf color shows loss (orange) or profit (blue).
+click a leaf to select it. the name goes back to dash in the `selected` prop.
 
 Keyword arguments:
 
 - id (string; optional):
-    The ID used to identify this component in Dash callbacks.
+    the id used to find this component in dash callbacks.
 
-- label (string; required):
-    A label that will be printed when this component is rendered.
+- data (dict; optional):
+    the tree to draw. the root has `children` (categories) and each
+    category has `children` (sub-categories). each sub-category needs
+    `name`, `sales` and `profit`.
 
-- value (string; optional):
-    The value displayed in the input."""
+- height (number; default 420):
+    height of the chart in pixels.
+
+- selected (string; optional):
+    the sub-category that was clicked (None when nothing is selected)."""
     _children_props: typing.List[str] = []
     _base_nodes = ['children']
     _namespace = 'custom_chart'
@@ -47,23 +50,19 @@ Keyword arguments:
     def __init__(
         self,
         id: typing.Optional[typing.Union[str, dict]] = None,
-        label: typing.Optional[str] = None,
-        value: typing.Optional[str] = None,
+        data: typing.Optional[dict] = None,
+        selected: typing.Optional[str] = None,
+        height: typing.Optional[NumberType] = None,
         **kwargs
     ):
-        self._prop_names = ['id', 'label', 'value']
+        self._prop_names = ['id', 'data', 'height', 'selected']
         self._valid_wildcard_attributes =            []
-        self.available_properties = ['id', 'label', 'value']
+        self.available_properties = ['id', 'data', 'height', 'selected']
         self.available_wildcard_properties =            []
         _explicit_args = kwargs.pop('_explicit_args')
         _locals = locals()
         _locals.update(kwargs)  # For wildcard attrs and excess named props
         args = {k: _locals[k] for k in _explicit_args}
-
-        for k in ['label']:
-            if k not in args:
-                raise TypeError(
-                    'Required argument `' + k + '` was not specified.')
 
         super(CustomChartComp, self).__init__(**args)
 
