@@ -145,7 +145,7 @@ const CustomChartComp = (props) => {
             <p style={{fontSize: 12, margin: 0}}>
                 <span style={{color: 'orange', marginRight: 20}}>● Loss</span>
                 <span style={{color: 'steelblue', marginRight: 20}}>● Profit</span>
-                Click a sub-category to select it. Click empty space to clear.
+                Click a sub-category to filter the other charts. Click empty space to clear.
             </p>
             <svg ref={svgRef} width="100%" viewBox={`0 0 ${width} ${height}`} />
         </div>
