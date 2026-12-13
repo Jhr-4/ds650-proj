@@ -195,7 +195,8 @@ app.layout = html.Div([
     html.Div([
         html.Div([
             html.H2(id="line-title"),
-            dcc.Graph(id="line-chart"),
+            dcc.Graph(
+                id="line-chart", config={"displayModeBar": False}),  
         ], id="vis-1", className="chartPanel"),
 
         html.Div([
@@ -205,7 +206,8 @@ app.layout = html.Div([
 
         html.Div([
             html.H2("Higher Discounts Generally Means Thinner Margins"),
-            dcc.Graph(id="scatter-chart"),
+            dcc.Graph(
+                id="scatter-chart", config={"displayModeBar": False}),
         ], id="vis-3", className="chartPanel"),
 
         html.Div([
@@ -368,7 +370,9 @@ def update_line_chart(data, region, years, state, sub):
         x="Order Year",
         y="Profit",
         color="Region",
-        markers=True
+        hover_name="Region",
+        markers=True,
+        template="plotly_white",
     )
 
     # show whole years on the x axis, like 2016 and not 2,016.2
@@ -385,6 +389,10 @@ def update_line_chart(data, region, years, state, sub):
             title = f"{title} In {state}"
         if sub is not None:
             title = f"{title} ({sub} only)"
+
+    fig.update_yaxes(title="Profit ($)", tickformat="$,.0f")
+    fig.update_traces(hovertemplate="<b>%{hovertext}</b><br><b>Year:</b> %{x}<br><b>Profit:</b> %{y:$,.0f}<extra></extra>")
+    fig.update_layout(dragmode=False)
 
     return fig, title
 
@@ -445,6 +453,7 @@ def update_map(data, region, years, state, sub):
     )
     fig.update_traces(hovertemplate="%{hovertext}<br>Profit: %{z:$,.0f}<extra></extra>")
     fig.update_layout(height=330, margin=dict(l=0, r=0, t=10, b=0), coloraxis_colorbar=dict(title="Profit ($)"))
+    fig.update_layout(dragmode=False)
 
     if state is not None:
         # a thick black border on the clicked state
@@ -514,6 +523,7 @@ def update_scatter_chart(data, region, years, state, sub):
         y="Profit Margin",
         color="Category",
         hover_name="Sub-Category",
+        template="plotly_white",
     )
 
     if sub is not None:
@@ -527,6 +537,10 @@ def update_scatter_chart(data, region, years, state, sub):
             showlegend=False,
             hoverinfo="skip"
         ))
+
+    fig.update_xaxes(title="Discount (%)", tickformat=".0%")
+    fig.update_yaxes(title="Profit Margin (%)", tickformat=".0%")
+    fig.update_layout(dragmode=False)
 
     return fig
 
